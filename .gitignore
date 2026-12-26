@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env*
+!.env.example
+*.pdf
+*.ics
+*.vault
+*.log
+test-results/
+*.png
+!public/*.png
+!receiver/icon.png
+.command-private/
+*.dpapi
+.vercel/
+School-*
