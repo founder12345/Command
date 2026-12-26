@@ -1483,3 +1483,29 @@ main[data-page="5"] .panel h2:before {
 #route:empty {
   display: none;
 }
+
+.voiceBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.voiceBar select {
+  width: auto;
+}
+.voiceBar button {
+  min-height: 44px;
+}
+#heard {
+  font-size: 13px;
+}
+#confirmPlan {
+  margin-top: 12px;
+}
+summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 14px;
+}
+#prompt {
+  margin-top: 10px;
+}

@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import {
   Command,
+  Mic,
   Sun,
   CalendarDays,
   SquareCheckBig,
@@ -715,9 +716,221 @@ function goals() {
   );
 }
 const searchBox = `<input autofocus name="query" placeholder="Search or try “Call Alex tomorrow at 14:00”" aria-label="Search or capture"><div id="results"></div>`;
+function voicePlanner() {
+  if (!key) return auth(voicePlanner);
+  const SR =
+    (window as any).SpeechRecognition ||
+    (window as any).webkitSpeechRecognition;
+  let rec: any,
+    spoken = false;
+  const stop = () => {
+    if (rec) {
+      rec.onend = rec.onerror = rec.onresult = null;
+      rec.abort();
+      rec = null;
+    }
+    if (spoken) window.speechSynthesis?.cancel();
+  };
+  const plan = range(now(), 7)
+    .map((d) => {
+      const list = events(data, d);
+      const gaps = list.some((x) => !x.start)
+        ? []
+        : availability(list, d === now() ? Math.max(480, minutes(hour())) : 480)
+            .gaps;
+      return (
+        d +
+        " " +
+        fmt(d, { weekday: "long" }) +
+        " · " +
+        (gaps.map(([a, b]) => time(a) + "–" + time(b)).join(", ") ||
+          "No open slots")
+      );
+    })
+    .join("\n");
+  show(
+    `<p>Talk through your week in ChatGPT Voice, or dictate a single event or task here.</p>
+ <div class="voiceBar"><button id="speak" class="primary">${icon(Mic)} Dictate</button><select id="lang" aria-label="Dictation language"><option value="en-US">English</option><option value="fr-FR">Français</option></select></div>
+ <p id="heard" aria-live="polite">Your browser may send speech to its recognition provider. Only start if you agree.</p>
+ <textarea id="words" rows="3" aria-label="Spoken plan" placeholder="Study tomorrow at 3 pm"></textarea>
+ <button id="draft" class="wide link">Review task or event ${icon(ChevronRight)}</button>
+ <hr><h2>Plan with ChatGPT Voice</h2><p>Copy your free hours and optional dictation below. Paste into ChatGPT, start Voice and talk through your plan. Only the text shown below is copied.</p>
+ <details><summary>Preview planning prompt</summary><textarea id="prompt" readonly rows="8"></textarea></details>
+ <button id="copyPlan" class="wide link">Copy planning prompt</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT ${icon(ArrowUpRight)}</a>
+ <button id="readPlan" class="wide">Read today's free hours aloud</button>
+ <hr><label>Paste the agreed plan back here<textarea id="returnPlan" rows="4" placeholder="YYYY-MM-DD 14:00-15:00 Study"></textarea></label><button id="reviewPlan" class="primary">Review plan</button><div id="confirmPlan"></div>`,
+    "Voice planning",
+  );
+  const by = (id: string) => dlg.querySelector<HTMLButtonElement>("#" + id)!;
+  const words = dlg.querySelector<HTMLTextAreaElement>("#words")!,
+    prompt = dlg.querySelector<HTMLTextAreaElement>("#prompt")!,
+    result = dlg.querySelector<HTMLTextAreaElement>("#returnPlan")!;
+  const update = () =>
+    (prompt.value =
+      "Help me plan my week conversationally. Ask what matters most and leave breaks. Only use these free slots in " +
+      data.zone +
+      ". At the end return just one line per agreed event as YYYY-MM-DD HH:mm-HH:mm Title using 24-hour time.\n" +
+      plan +
+      "\nMy request: " +
+      words.value);
+  update();
+  words.oninput = update;
+  dlg.addEventListener("close", stop, { once: true });
+  const notice = by("heard"),
+    mic = by("speak");
+  if (!SR) {
+    mic.disabled = true;
+    notice.textContent =
+      "Use keyboard dictation in the text field, or open ChatGPT Voice below.";
+  }
+  mic.onclick = () => {
+    if (rec) {
+      rec.stop();
+      return;
+    }
+    stop();
+    rec = new SR();
+    rec.lang = by("lang").value;
+    rec.interimResults = true;
+    rec.continuous = false;
+    const prefix = words.value.trim();
+    mic.textContent = "Stop listening";
+    notice.textContent = "Listening…";
+    rec.onresult = (e: any) => {
+      words.value = [prefix, e.results[0][0].transcript]
+        .filter(Boolean)
+        .join(" ");
+      update();
+    };
+    rec.onerror = () =>
+      (notice.textContent =
+        "Speech unavailable. Check microphone permissions or use keyboard dictation.");
+    rec.onend = () => {
+      rec = null;
+      mic.textContent = "Dictate";
+      if (notice.textContent === "Listening…")
+        notice.textContent =
+          "Microphone off. Check the transcript before continuing.";
+    };
+    try {
+      rec.start();
+    } catch {
+      rec.onend();
+      notice.textContent = "Could not start dictation.";
+    }
+  };
+  by("draft").onclick = () => {
+    stop();
+    if (!words.value.trim()) return words.focus();
+    capture(
+      words.value
+        .replace(/demain/gi, "tomorrow")
+        .replace(/aujourd.hui/gi, "today")
+        .replace(
+          /\b(\d{1,2})\s*h\s*(\d{2})?\b/gi,
+          (_, h, m) => h + ":" + (m || "00"),
+        )
+        .replace(
+          /\b(1[0-2]|[1-9])(?::(\d\d))?\s*([ap])\.?m\.?/gi,
+          (_, h, m, p) =>
+            (Number(h) % 12) +
+            (p.toLowerCase() === "p" ? 12 : 0) +
+            ":" +
+            (m || "00"),
+        )
+        .replace(/\bà\s+(?=\d)/gi, ""),
+    );
+  };
+  by("copyPlan").onclick = async () => {
+    stop();
+    try {
+      await navigator.clipboard.writeText(prompt.value);
+      by("copyPlan").textContent = "Copied · Paste into ChatGPT";
+    } catch {
+      dlg.querySelector("details")!.open = true;
+      prompt.select();
+      by("copyPlan").textContent = "Select and copy the prompt above";
+    }
+  };
+  by("readPlan").onclick = () => {
+    stop();
+    const voice = window.speechSynthesis
+      ?.getVoices()
+      .find((v) => v.localService && v.lang.startsWith("en"));
+    if (!voice) {
+      by("readPlan").textContent = "No local English voice available";
+      return;
+    }
+    const u = new SpeechSynthesisUtterance(
+      "Today. " + plan.split("\n")[0].split(" · ")[1].replaceAll("–", " to "),
+    );
+    u.voice = voice;
+    spoken = true;
+    speechSynthesis.speak(u);
+  };
+  const box = by("confirmPlan");
+  result.oninput = () => box.replaceChildren();
+  by("reviewPlan").onclick = () => {
+    stop();
+    box.replaceChildren();
+    try {
+      const list: Item[] = [];
+      for (const line of result.value.trim().split(/\r?\n/)) {
+        const match = line
+          .trim()
+          .match(
+            /^(\d{4}-\d\d-\d\d)\s+([01]\d:[0-5]\d|2[0-3]:[0-5]\d)\s*[-–]\s*([01]\d:[0-5]\d|2[0-3]:[0-5]\d)\s+(.{1,160})$/,
+          );
+        if (!match || list.length >= 40)
+          throw Error("Use up to 40 lines in the format shown.");
+        const [, d, start, end, title] = match;
+        if (
+          end <= start ||
+          !range(now(), 7).includes(d) ||
+          ms(d, start, data.zone) <= Date.now() ||
+          ms(d, end, data.zone) <= ms(d, start, data.zone)
+        )
+          throw Error("Check dates and times within the next seven days.");
+        if (
+          [...events(data, d), ...list.filter((i) => i.date === d)].some(
+            (i) => !i.start || (i.start < end && start < i.end),
+          )
+        )
+          throw Error("Schedule conflict on " + d + " at " + start);
+        list.push({
+          kind: "Event",
+          id: uid(),
+          date: d,
+          start,
+          end,
+          title,
+          zone: data.zone,
+          repeat: "Once",
+          category: "Personal",
+        });
+      }
+      box.innerHTML =
+        list
+          .map(
+            (i) =>
+              "<p>" +
+              esc(i.date + " · " + i.start + "–" + i.end + " · " + i.title) +
+              "</p>",
+          )
+          .join("") +
+        '<button class="primary">Add ' +
+        list.length +
+        " to calendar</button>";
+      box.querySelector("button")!.onclick = () =>
+        change((s) => s.items.push(...list));
+    } catch (e) {
+      box.textContent = String(e);
+    }
+  };
+}
 function intel() {
   return (
-    heading("Search & capture") +
+    heading("Search & capture", "voice", icon(Mic) + " Voice planning") +
     '<p>Local search and planning · ChatGPT disconnected</p><div class="panel">' +
     searchBox +
     "</div>" +
@@ -1194,6 +1407,8 @@ function act(action: string) {
       return brief();
     case "weekly":
       return brief(true);
+    case "voice":
+      return voicePlanner();
     case "search":
       show(searchBox, "Search Command");
       bindSearch(dlg);
