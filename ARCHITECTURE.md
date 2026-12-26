@@ -1,0 +1,9 @@
+# Architecture
+
+The browser owns all state. Strict TypeScript and Vite produce static files with no server rendering, cookies, analytics or cloud dependencies. Native CSS handles layout, transitions and semantic tokens. Lucide icons are tree-shaken. Temporal handles local civil dates, recurrence and conversion to instants. PDF.js and ical.js are lazy imports. A generated service worker caches only the build manifest of assets.
+
+app.ts handles navigation, editors and commands. model.ts computes occurrences on demand for the displayed window. Weekly rules use the Monday of an ISO week. An exception excludes the original date and creates a separate entry if rescheduled. School breaks suppress classes. The base rule continues alternating across breaks until overridden. Week overrides are independent. Changing a series does not migrate its exceptions. All-day entries use a date only. Timed entries use the event's zone. Single-day forms cannot represent overnight events. Conflicts compare timed intervals and availability uses 08:00–20:00 with a 15 minute minimum.
+
+vault.ts encrypts a snapshot. Mutations operate on a copy, then use a Web Lock and ciphertext comparison before replacing the stored snapshot. Other open tabs must reload after a conflict. Quota errors are surfaced. There is no sync queue. The local snapshot format and relational migration have no automated bridge.
+
+The optional migration defines a separate command schema. All business keys pair owner and ID. Composite references keep relationships within the owner. One row in command.owner must be provisioned by an administrator. The disposable PGlite test supplies a mocked auth.uid() and two synthetic principals. No remote database has been migrated. Production work requires invite-only Auth, session handling, a tested mapping and conflict policy before cutover.

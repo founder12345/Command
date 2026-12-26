@@ -9,8 +9,10 @@ dist/
 test-results/
 *.png
 !public/*.png
-!receiver/icon.png
+
 .command-private/
+
+!receiver/icon.png
 *.dpapi
 .vercel/
 School-*

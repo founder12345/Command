@@ -1,0 +1,1 @@
+{"compilerOptions":{"strict":true,"target":"ES2022","moduleResolution":"Bundler","module":"ESNext","skipLibCheck":true,"noEmit":true,"allowImportingTsExtensions":true},"include":["*.ts"]}
