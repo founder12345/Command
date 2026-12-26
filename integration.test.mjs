@@ -89,3 +89,37 @@ test("DST-aware reminder schedule and retry with deduplication", async () => {
   assert.equal(calls, 1);
   assert.equal(store.queue.length, 0);
 });
+
+import { routeFor } from "./directions.ts";
+test("directions respect platform, regular places and past recurrences", () => {
+  const s = initial(),
+    i = {
+      location: "Café & Park, Paris",
+      kind: "Event",
+      date: "2027-01-01",
+      repeat: "Weekly",
+    };
+  assert.equal(
+    new URL(routeFor(i, s, "2027-01-04", true)).searchParams.get("daddr"),
+    i.location,
+  );
+  assert.equal(
+    new URL(routeFor(i, s, "2027-01-04", false)).searchParams.get(
+      "destination",
+    ),
+    i.location,
+  );
+  assert.equal(
+    routeFor({ ...i, location: "A204 INFO" }, s, "2027-01-04", true),
+    "",
+  );
+  assert.equal(
+    routeFor({ ...i, location: "https://example.org" }, s, "2027-01-04", true),
+    "",
+  );
+  s.regular = "Cafe & Park, PARIS";
+  assert.equal(routeFor(i, s, "2027-01-04", false), "");
+  s.regular = "";
+  s.items = [i];
+  assert.equal(routeFor(i, s, "2027-01-16", true), "");
+});

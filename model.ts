@@ -1,6 +1,8 @@
 import { Temporal as T } from "@js-temporal/polyfill";
 export type Item = Record<string, string>;
 export type Data = {
+  maps?: string;
+  regular?: string;
   calUpdated?: string;
   audit?: Item[];
   alertLead?: number;

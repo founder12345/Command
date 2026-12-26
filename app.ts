@@ -488,6 +488,24 @@ function strip() {
     )
     .join("")}${btn("next", icon(ChevronRight), "", "Next week")}</div>`;
 }
+import { routeFor } from "./directions.ts";
+function directions(i: Item) {
+  const url = routeFor(
+    i,
+    data,
+    now(),
+    /iPhone|iPad|Macintosh|iPod/.test(navigator.userAgent),
+  );
+  return url
+    ? '<a class="directions" href="' +
+        esc(url) +
+        '" target="_blank" rel="noopener noreferrer" aria-label="Directions to ' +
+        esc(i.location) +
+        '">' +
+        icon(ArrowUpRight) +
+        "Directions</a>"
+    : "";
+}
 function row(i: Item, d = day) {
   const check = task(i),
     complete = check && done(i, d),
@@ -511,7 +529,7 @@ function row(i: Item, d = day) {
   return `<div class="row ${complete ? "finished" : ""}" draggable="${!!i.day && !i.external}" data-id="${esc(i.id)}">
  ${check ? btn("check:" + i.id + ":" + d, complete ? icon(Check) : "", "check", "Toggle " + i.title) : i.day ? `<small class="times">${i.start || "All day"}<br>${i.end || ""}</small><i style="background:${color}"></i>` : icon(goal ? Target : BookOpen)}
  ${btn("edit:" + i.id + ":" + (i.day || ""), `<span>${esc(i.title)}</span><small>${meta}</small>${goal ? `<progress max="${Number(i.target)}" value="${Number(i.progress)}"></progress>` : ""}`, "entry")}
- ${safe(i.url) ? `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">Join ${icon(ArrowUpRight)}</a>` : ""}</div>`;
+ ${i.day ? directions(i) : ""} ${safe(i.url) ? `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">Join ${icon(ArrowUpRight)}</a>` : ""}</div>`;
 }
 const rows = (list: Item[], d = day) => list.map((i) => row(i, d)).join("");
 function home(late: number) {
@@ -828,6 +846,7 @@ function settings() {
     "" +
     `<div class="panel">${heading("Appearance & calendar")}${tabs("theme", ["dark", "light"], data.theme)}
  ${btn("prefs", icon(CalendarDays) + esc(data.zone) + " · Week " + week(day, data) + icon(ChevronRight), "wide")}
+ ${btn("places", icon(ArrowUpRight) + "Maps & regular places" + icon(ChevronRight), "wide")}
  ${btn("categories", icon(LayoutList) + "Calendar categories" + icon(ChevronRight), "wide")}
  ${btn("import", icon(GraduationCap) + "Import timetable · PDF or TXT" + icon(ChevronRight), "wide")}
  ${btn("ics", icon(CalendarPlus) + "Import iCalendar (.ics)" + icon(ChevronRight), "wide")}
@@ -897,6 +916,7 @@ function edit(kind: string, i: Item = {}, occ = "") {
         esc(i.zone) +
         " " +
         esc(i.location) +
+        directions(i) +
         "</p><p>" +
         esc(i.notes) +
         "</p>",
@@ -946,6 +966,9 @@ function edit(kind: string, i: Item = {}, occ = "") {
             i.category || (academic ? "School" : "Personal"),
           ) +
           field("Location / classroom", "location", i.location) +
+          '<div id="route">' +
+          directions(i) +
+          "</div>" +
           field("Meeting URL", "url", i.url, "url", 'placeholder="https://"')
         : "") +
       (kind === "Class" ? field("Teacher", "teacher", i.teacher) : "") +
@@ -1251,6 +1274,25 @@ function act(action: string) {
           if (names.length) change((s) => (s.categories = names));
         },
       );
+    case "places":
+      if (!key) return auth(() => act("places"));
+      return form(
+        "Maps & regular places",
+        select(
+          "Directions app",
+          "maps",
+          ["Automatic", "Apple Maps", "Google Maps"],
+          data.maps,
+        ) +
+          '<p>Automatic uses Apple Maps on Apple devices and Google Maps elsewhere. Routes start at your current location. Use full addresses for best results.</p><label>Regular places · one address per line<textarea name="regular" rows="5">' +
+          esc(data.regular || "") +
+          "</textarea></label><p>Directions stay hidden for matching locations, classroom codes, online meetings and places with three previous calendar dates in the last 90 days.</p>",
+        (v) =>
+          change((s) => {
+            s.maps = v.maps;
+            s.regular = v.regular;
+          }),
+      );
     case "prefs":
       return form(
         "Calendar rules",
@@ -1321,6 +1363,13 @@ function act(action: string) {
   dlg.close();
   render();
 }
+dlg.addEventListener("input", (e) => {
+  const el = e.target as HTMLInputElement;
+  if (el.name === "location") {
+    const out = dlg.querySelector("#route");
+    if (out) out.innerHTML = directions({ location: el.value });
+  }
+});
 document.addEventListener("click", (e) => {
   const el = (e.target as Element).closest<HTMLElement>("[data-a]");
   if (el) act(el.dataset.a!);

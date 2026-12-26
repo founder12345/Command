@@ -1463,3 +1463,23 @@ main[data-page="5"] .panel h2:before {
     min-height: 34px;
   }
 }
+
+.directions {
+  font-size: 13px;
+  color: var(--accent);
+  gap: 3px;
+  padding: 4px;
+  flex-shrink: 0;
+}
+.directions svg {
+  width: 15px;
+}
+.row:has(.directions) {
+  flex-wrap: wrap;
+}
+.row:has(.directions) .entry {
+  min-width: 100px;
+}
+#route:empty {
+  display: none;
+}
