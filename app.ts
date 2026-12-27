@@ -928,10 +928,50 @@ function voicePlanner() {
     }
   };
 }
+function chatPlanner() {
+  if (!key) return auth(chatPlanner);
+  show(
+    `<p>GPT-6.2 Sol Instant · ChatGPT plan</p><p>Approve plan sharing in your browser. Each Send uses your plan if the exact model is offered. Only your message goes to ChatGPT.</p><button id="login" class="primary">Sign in with ChatGPT</button><button id="checkPlan">Check access</button><textarea id="question" rows="4" placeholder="What should we plan?" aria-label="Planning request"></textarea><button id="ask" class="primary">Send</button><p id="answer" aria-live="polite" style="white-space:pre-wrap"></p><a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Manage usage</a><button id="disconnect">Disconnect</button>`,
+    "ChatGPT",
+  );
+  const output = dlg.querySelector("#answer")!;
+  for (const id of ["login", "checkPlan", "ask", "disconnect"]) {
+    dlg.querySelector<HTMLButtonElement>("#" + id)!.onclick = async () => {
+      if (id === "disconnect" && !confirm("Disconnect your ChatGPT account?"))
+        return;
+      const prompt = dlg.querySelector("textarea")!.value;
+      output.textContent =
+        id === "login"
+          ? "Finish sign-in in your browser…"
+          : "Checking ChatGPT…";
+      try {
+        const r = await fetch("/gpt/" + id, {
+          method: "POST",
+          headers: {
+            "X-Command": "desktop-v1",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(id === "ask" ? { prompt } : {}),
+        });
+        const v = await r.json();
+        output.textContent =
+          (v.model ? "Using ChatGPT plan · " + v.model + "\\n\\n" : "") +
+          (v.message || "Request unavailable.");
+      } catch {
+        output.textContent = "Start the Windows release server and try again.";
+      }
+    };
+  }
+}
 function intel() {
   return (
     heading("Search & capture", "voice", icon(Mic) + " Voice planning") +
-    '<p>Local search and planning · ChatGPT disconnected</p><div class="panel">' +
+    btn(
+      "chatPlanner",
+      icon(Sparkles) + "ChatGPT · Sign in or ask",
+      "wide link",
+    ) +
+    '<div class="panel">' +
     searchBox +
     "</div>" +
     btn("brief", icon(Sparkles) + "Daily briefing", "wide") +
@@ -1407,6 +1447,8 @@ function act(action: string) {
       return brief();
     case "weekly":
       return brief(true);
+    case "chatPlanner":
+      return chatPlanner();
     case "voice":
       return voicePlanner();
     case "search":

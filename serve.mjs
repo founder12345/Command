@@ -1,3 +1,4 @@
+import { intelligence } from "./intelligence.mjs";
 import { createServer } from "node:http";
 import { bridge } from "./bridge.mjs";
 import { handleCal } from "./cal.mjs";
@@ -18,6 +19,7 @@ const paths = new Set(
     .map((x) => "/" + x.replaceAll("\\", "/")),
 );
 createServer((req, res) => {
+  if (req.url.startsWith("/gpt/")) return intelligence(req, res);
   const path = req.url === "/" ? "/index.html" : req.url;
   if (path.startsWith("/bridge/")) return bridge(req, res);
   if (
