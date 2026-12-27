@@ -23,7 +23,7 @@ export const initial = (): Data => ({
   zone: "Europe/Paris",
   anchor: "2027-01-04",
   overrides: {},
-  theme: "dark",
+  theme: "light",
   categories: [
     "School",
     ...workNames,

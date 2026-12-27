@@ -53,7 +53,7 @@ try {
   await fill("start", "10:00");
   await fill("end", "11:00");
   await save();
-  await page.getByText("QA calendar", { exact: true }).waitFor();
+  await page.locator(".agenda").getByText("QA calendar", { exact: true }).waitFor();
   await click("add:Task");
   await fill("title", "QA task");
   await save();
@@ -66,14 +66,14 @@ try {
   await fill("pass", pass);
   await save();
   await page.waitForSelector(".finished");
-  await page.locator(".entry").first().click();
+  await page.locator(".agenda .entry").first().click();
   await fill("title", "Edited");
   await save();
-  await page.getByText("Edited", { exact: true }).click();
+  await page.locator(".agenda").getByText("Edited", { exact: true }).click();
   page.once("dialog", (d) => d.accept());
   await page.locator("dialog .danger").click();
   await page
-    .getByText("Edited", { exact: true })
+    .locator(".agenda").getByText("Edited", { exact: true })
     .waitFor({ state: "detached" });
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await page.context().setOffline(true);

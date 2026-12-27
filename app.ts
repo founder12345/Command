@@ -1,6 +1,10 @@
 /// <reference types="vite/client" />
 import {
   Command,
+  House,
+  Calendar,
+  CircleCheck,
+  Layers,
   Mic,
   Sun,
   CalendarDays,
@@ -465,13 +469,13 @@ function render() {
   main.dataset.page = String(page);
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", data.theme === "dark" ? "#0c0d10" : "#f5f6fa");
+    ?.setAttribute("content", data.theme === "dark" ? "#0c0d10" : "#f1efff");
   main.innerHTML = `<aside><div class="brand"><img src="/512.png" alt="" width="32" height="32"><b>Command</b></div>
  ${[0, 1, 2].map(nav).join("")}<hr>${[3, 4, 5].map(nav).join("")}<hr>${nav(6)}
  <div class="bottom">${nav(7)}${btn("lock", icon(key ? Lock : ShieldCheck) + "<span>" + (key ? "Lock vault" : "Set up vault") + "</span>")}</div></aside>
  <article><header class="top"><div>${btn("collapse", icon(PanelLeft), "desktop", "Toggle sidebar")}<b>${pages[page]}</b></div><div>${btn("search", icon(Search) + "<span>Search</span><kbd>Ctrl K</kbd>", "search", "Search")}${btn("focus", icon(Timer) + '<span id="focus">' + focusLabel() + "</span>", "timer", "Focus timer")}${btn("new", icon(Plus) + "<span>New</span>", "primary", "New")}</div></header>
  <section>${page === 0 ? home(late) : page === 1 ? calendar() : page === 2 ? taskPage() : page === 3 ? school() : page === 4 ? workspace() : page === 5 ? goals() : page === 6 ? intel() : settings()}</section></article>
- <nav>${[0, 1, 2, 6].map(nav).join("")}${btn("more", icon(Ellipsis) + "More", [3, 4, 5, 7].includes(page) ? "active" : "")}</nav>`;
+ <nav>${[0, 1, 2, 3, 6].map((p, j) => btn("page:" + p, icon([House, Calendar, CircleCheck, GraduationCap, Sparkles][j]) + pages[p], page === p ? "active" : "")).join("")}</nav>`;
   if (page === 6) bindSearch(main);
 }
 function strip() {
@@ -567,25 +571,46 @@ function home(late: number) {
   }).join("");
   const headingRow = (n: number, title: string, action: string, badge = "") =>
     `<header><h2><i class="glyph tone-${n}">${icon(icons[n])}</i>${title}${badge}</h2>${btn(action, icon(Plus), "create", "Add " + title.toLowerCase())}</header>`;
-  return `<header class="intro"><div><div class="salute">${icon(n < 18 ? Sun : Moon)}${current ? "Good " + (n < 12 ? "morning" : n < 18 ? "afternoon" : "evening") : fmt(day, { year: "numeric", month: "long" })}</div>
-<h1>${fmt(day, { weekday: "long", month: "long", day: "numeric" })}</h1></div>
-${btn("brief", icon(Sparkles) + "<span>Daily briefing</span>", "briefButton", "Daily briefing")}</header>
-${strip()}
-${late || conflicts ? btn("brief", [late ? late + " overdue" : "", conflicts ? conflicts + " overlapping" : ""].filter(Boolean).join(" · ") + icon(ChevronRight), "warn") : ""}
-<div class="columns"><div class="panel agenda">${headingRow(1, "Schedule", "add:Event")}
-${upcoming ? `<p class="link">Next in <span data-stamp="${upcoming.stamp}">${Math.ceil((+upcoming.stamp - Date.now()) / 60000)} min</span> · ${esc(upcoming.title)}</p>` : ""}
-${rows(list) || btn("add:Event", "No events scheduled", "quiet")}
-<div class="availability">${btn("brief", icon(Clock3) + "Day availability<b>" + span(total) + "</b>" + icon(ChevronRight), "wide")}
-<div class="segments">${blocks}</div><div class="ticks"><span>08:00</span><span>12:00</span><span>16:00</span><span>20:00</span></div></div>
-${btn("schedule", "Open calendar" + icon(ArrowUpRight), "calendarJump")}</div>
-<div class="panel checklist">${headingRow(2, "Tasks", "add:Task", ts.length ? "<small>" + count + " / " + ts.length + "</small>" : "")}
-${rows(ts) || btn("add:Task", "No tasks planned", "quiet")}
-<div class="divide"></div>
-${headingRow(5, "Objectives", "add:Objective")}
-${rows(goals) || btn("add:Objective", "Set a daily objective", "quiet")}</div></div>
-${btn("add:Review", icon(NotebookPen) + "Evening review" + icon(ChevronRight), "wide review")}`;
+  const weekly = data.items.filter(
+    (i) =>
+      i.kind === "Objective" &&
+      ["Weekly", "Daily"].includes(i.period) &&
+      i.date &&
+      monday(i.date) === monday(day),
+  );
+  const completed = weekly.filter(
+    (i) => Number(i.progress) >= Number(i.target),
+  ).length;
+  const percent = weekly.length
+    ? Math.round((completed / weekly.length) * 100)
+    : 0;
+  const next = upcoming || list.find((i) => !i.start) || list[0];
+  const left = upcoming ? Math.ceil((+upcoming.stamp - Date.now()) / 60000) : 0;
+  const badge = left > 60 ? span(left) : left + " min";
+  const shortcuts = [1, 2, 3, 4]
+    .map((p, j) =>
+      btn(
+        "page:" + p,
+        icon([Calendar, CircleCheck, GraduationCap, Layers][j]) + pages[p],
+        "tile t" + j,
+      ),
+    )
+    .join("");
+  return `<div class="identity">${btn("more", '<i class="avatar"></i>', "profile", "More options")}${btn("page:7", icon(Settings), "gear", "Settings")}<h1>Command</h1><p>Your personal operating system</p></div>
+<div class="launch">${shortcuts}</div>
+<div class="deck"><div class="stack">
+<div class="panel snapshot"><header><div><h2>${current ? "Today" : fmt(day, { weekday: "long" })}</h2><small>${fmt(day, { weekday: "short", day: "numeric", month: "short" })} · Week ${week(day, data)}</small></div>${btn("schedule", list.length + " event" + (list.length === 1 ? "" : "s") + icon(ChevronRight), "eventCount")}</header>
+${next ? btn("edit:" + next.id + ":" + next.day, `<div><small>${upcoming ? "Next" : next.start ? "Schedule" : "All day"}</small><strong>${esc(next.title)}</strong><small>${esc([next.location, next.start].filter(Boolean).join(" · "))}</small></div>${left ? `<span class="ring" data-stamp="${upcoming!.stamp}" style="--pct:${Math.min(left / 60, 1) * 360}deg">${badge}</span>` : icon(ChevronRight)}`, "nextUp") : btn("add:Event", "<div><strong>No events scheduled</strong><small>Add an event</small></div>" + icon(Plus), "nextUp")}
+${late || conflicts ? btn("brief", [late ? late + " overdue" : "", conflicts ? conflicts + " overlapping" : ""].filter(Boolean).join(" · ") + icon(ChevronRight), "warn") : ""}</div>
+<div class="panel weekpanel"><header><h2>${icon(CalendarDays)}${fmt(day, { month: "long", year: "numeric" })}</h2><div>${btn("back", icon(ChevronLeft), "", "Previous week")}${btn("next", icon(ChevronRight), "", "Next week")}</div></header>${strip()}</div></div>
+<div class="stack"><div class="panel dailyTasks">${heading(icon(SquareCheckBig) + "Tasks", "page:2", ts.length - count + " due" + (current ? " today" : "") + icon(ChevronRight))}
+${rows(ts) || btn("add:Task", icon(Plus) + "Add a task", "quiet")}</div>
+<div class="panel weekGoals">${heading(icon(Target) + "Objectives", "page:5", "This week" + icon(ChevronRight))}
+${weekly.length ? `<div class="score"><b>${completed} / ${weekly.length}</b><small>${percent}%</small></div><progress max="100" value="${percent}"></progress>` : btn("add:Objective", icon(Plus) + "Set an objective", "quiet")}</div></div></div>
+<div class="extras">${btn("new", icon(Plus) + "New")}${btn("brief", icon(Sparkles) + "Briefing")}${btn("search", icon(Search) + "Search")}</div>
+<div class="panel agenda">${headingRow(1, "Schedule", "add:Event")}${rows(list)}<div class="availability">${btn("brief", icon(Clock3) + "Day availability<b>" + span(total) + "</b>" + icon(ChevronRight), "wide")}<div class="segments">${blocks}</div><div class="ticks"><span>08:00</span><span>12:00</span><span>16:00</span><span>20:00</span></div></div></div>
+${rows(goals)}${btn("add:Review", icon(NotebookPen) + "Evening review" + icon(ChevronRight), "wide review")}`;
 }
-
 function calendarGrid(groups: { d: string; list: Item[] }[]) {
   const hours = Array.from({ length: 15 }, (_, i) => i + 7);
   return `<div class="grid"><div><header>${icon(Clock3)}</header><div class="extra">All day</div>${hours.map((h) => '<div class="slot">' + time(h * 60) + "</div>").join("")}</div>${groups
@@ -1354,7 +1379,12 @@ function act(action: string) {
       collapsed = !collapsed;
       break;
     case "more":
-      return show([3, 4, 5, 7].map(nav).join(""), "More");
+      return show(
+        [4, 5, 7].map(nav).join("") +
+          btn("focus", "Focus timer", "wide") +
+          btn("lock", key ? "Lock vault" : "Set up vault", "wide"),
+        "Command",
+      );
     case "page":
       page = +b;
       if (page !== 1) day = now();
@@ -1702,7 +1732,13 @@ setInterval(() => {
   if (next) {
     const n = Math.ceil((Number(next.dataset.stamp) - Date.now()) / 60000);
     if (n <= 0 && !dlg.open) render();
-    else next.textContent = Math.max(0, n) + " min";
+    else {
+      next.textContent =
+        n > 60
+          ? Math.floor(n / 60) + "h " + (n % 60) + "m"
+          : Math.max(0, n) + " min";
+      next.style.setProperty("--pct", Math.min(n / 60, 1) * 360 + "deg");
+    }
   }
 }, 1000);
 matchMedia("(min-width:961px)").addEventListener("change", () => {
